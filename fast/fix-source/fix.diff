@@ -1,0 +1,75 @@
+--- /tmp/claude-0/s/677148180984/scratchpad/Store.orig.java	2026-12-24 01:41:12.164556957 +0000
++++ /tmp/claude-0/s/677148180984/scratchpad/src3/fast-brokerage-feature-fast-latest-deployment-28072026/src/main/java/com/godrej/brokerage/serviceImpl/StoreBrokerageServiceImpl.java	2026-12-24 01:42:03.417074457 +0000
+@@ -121,7 +121,16 @@
+ 					Date endDate = new SimpleDateFormat("yyyy-MM-dd")
+ 							.parse(schemeMstrlist.get(i).getSchemeEndDateTime().toString());
+ 
+-					if (nextRunDate.compareTo(todayDate) == 0 && nextRunDate.compareTo(endDate) <= 0) {
++					// Catch-up: if the scheme was behind (a missed run), move the next run date to the first
++					// interval date after today, so it runs once now and not on every 8-minute cycle.
++					int catchUpStep = (schemeInterval != null && schemeInterval > 0) ? schemeInterval : 1;
++					while (nextRunWithIntDate.compareTo(todayDate) <= 0) {
++						cal.setTime(nextRunWithIntDate);
++						cal.add(Calendar.DAY_OF_MONTH, catchUpStep);
++						nextRunWithIntDate = new SimpleDateFormat("yyyy-MM-dd").parse(sdf.format(cal.getTime()));
++					}
++
++					if (nextRunDate.compareTo(todayDate) <= 0 && nextRunDate.compareTo(endDate) <= 0) {
+ //					if (true) {
+ 						// Schedular Calculation
+ 						List<ViewBookingEntity> configBookingDtl = new ArrayList<ViewBookingEntity>();
+@@ -1765,47 +1774,23 @@
+ 	// Function to return the index of the range
+ 	// in which K lies and uses binary search
+ 	static int findNumber(pair a[], int n, long K) {
+-		int low = 0, high = n - 1;
+-
+-		// Binary search
+-		while (low <= high) {
+-			// Find the mid element
+-			int mid = (low + high) >> 1;
+-
+-			// If element is found
+-			// if (K >= a[mid].first && K <= a[mid].second)
+-			// return mid;
+-
+-			// Added by A - 20220713
++		// Linear scan: the old binary search missed the "3 or more" rule (min 0, max 3)
++		// when rules are sorted by range_min, so counts >= 3 matched nothing.
++		for (int mid = 0; mid < n; mid++) {
++			if (a[mid] == null) {
++				continue;
++			}
+ 			if (K >= a[mid].first && K <= a[mid].second && a[mid].first != a[mid].second && a[mid].first != 0
+ 					&& a[mid].second != 0) {
+ 				return mid;
+ 			}
+-			if (K == a[mid].first && K == a[mid].second && a[mid].first == a[mid].second && a[mid].first != 0
+-					&& a[mid].second != 0) {
++			if (K == a[mid].first && K == a[mid].second && a[mid].first != 0 && a[mid].second != 0) {
+ 				return mid;
+ 			}
+ 			if (a[mid].first == 0 && a[mid].second != 0 && K >= a[mid].second) {
+ 				return mid;
+ 			}
+-			// END Added by A - 20220713
+-
+-			// Added by A
+-			// if (K >= a[mid].first && a[mid].first == a[mid].second) {
+-			// return mid;
+-			// }
+-			// END Added by A
+-
+-			// Check in first half
+-			else if (K < a[mid].first)
+-				high = mid - 1;
+-
+-			// Check in second half
+-			else
+-				low = mid + 1;
+ 		}
+-
+-		// Not found
+ 		return -1;
+ 	}
+ 
